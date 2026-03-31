@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum Level {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum LessonType {
+  VIDEO
+  READING
+  CHALLENGE
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  progress    UserProgress[]
+  notes       Note[]
+  comments    Comment[]
+  submissions Submission[]
+
+  @@map("users")
+}
+
+model Roadmap {
+  id          Int      @id @default(autoincrement())
+  title          String
+  description    String?  @db.Text
+  coverImageUrl  String?
+  estimatedHours Int?
+  level          Level    @default(BEGINNER)
+  createdAt      DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  topics Topic[]
+
+  @@map("roadmaps")
+}
+
+model Topic {
+  id        Int      @id @default(autoincrement())
+  title     String
+  roadmapId Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  roadmap Roadmap  @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  lessons Lesson[]
+
+  @@map("topics")
+}
+
+model Lesson {
+  id        Int      @id @default(autoincrement())
+  title        String
+  type         LessonType @default(VIDEO)
+  videoUrl     String?
+  content      String?    @db.Text
+  referenceUrl String?
+  duration     Int?       // in seconds
+  topicId      Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  topic       Topic          @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  progress    UserProgress[]
+  notes       Note[]
+  comments    Comment[]
+  submissions Submission[]
+
+  @@map("lessons")
+}
+
+model UserProgress {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  lessonId    Int
+  isCompleted Boolean   @default(false)
+  completedAt DateTime?
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@map("user_progress")
+}
+
+model Note {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  lessonId  Int
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@map("notes")
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  lessonId  Int
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@map("comments")
+}
+
+enum SubmissionStatus {
+  PENDING
+  REVIEWED
+  REJECTED
+  PASSED
+}
+
+model Submission {
+  id         Int              @id @default(autoincrement())
+  userId     Int
+  lessonId   Int
+  fileUrl    String
+  note       String?          @db.Text
+  status     SubmissionStatus @default(PENDING)
+  reviewedAt DateTime?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@map("submissions")
+}
